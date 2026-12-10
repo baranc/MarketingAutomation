@@ -20,7 +20,7 @@ The engine itself has not been built yet. That includes event ingestion, automat
 - PHP 8.4 with the `pdo_pgsql` and `pdo_sqlite` extensions (SQLite is used by the test suite)
 - Composer 2
 - Node.js 22+ and npm, for Vite and Tailwind, which build the backend's own Blade assets
-- PostgreSQL 16
+- PostgreSQL 18
 
 ## Setup
 
