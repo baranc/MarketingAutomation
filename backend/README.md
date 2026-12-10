@@ -1,58 +1,101 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# MarketingAutomationEngine — Backend
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+The Laravel 13 API behind MarketingAutomationEngine. It ingests behavioural events, matches them against automations (`trigger → conditions → actions`), and runs each step on a queue.
 
-## About Laravel
+This file covers working on the backend. The [root README](../README.md) has the product overview, domain model, execution flow and design rationale. The Angular client is in [`../frontend`](../frontend).
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Current status
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+The backend is a freshly scaffolded Laravel 13 application. What exists today:
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- Default migrations only: `users`, `cache`, `jobs`
+- `routes/web.php` (welcome page) and `routes/console.php`. There is no `routes/api.php` yet.
+- The health check at `GET /up`
+- JSON error rendering for any `api/*` request, configured in `bootstrap/app.php`
 
-## Learning Laravel
+The rest of the engine described in the root README has not been built yet. That includes event ingestion, automations, runs, Sanctum, Horizon and the `app/Domain` layer.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Requirements
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- PHP 8.4 with the `pdo_pgsql` and `pdo_sqlite` extensions (SQLite is used by the test suite)
+- Composer 2
+- Node.js 22+ and npm, for Vite and Tailwind, which build the backend's own Blade assets
+- PostgreSQL 16
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+## Setup
 
-## Agentic Development
+**1. Create the database and role.** The database name is mixed case, so quote it. Without quotes, PostgreSQL folds it to lower case and the connection fails.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```sql
+CREATE ROLE marketing_app LOGIN PASSWORD 'change-me';
+CREATE DATABASE "MarketingAutomationMaster" OWNER marketing_app;
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+**2. Configure the environment.** Copy `.env.example` and set `DB_PASSWORD`:
 
-## Contributing
+```bash
+cp .env.example .env
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+**3. Install and migrate:**
 
-## Code of Conduct
+```bash
+composer setup
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+`composer setup` runs `composer install`, `key:generate`, `migrate --force`, `npm install` and `npm run build`. It migrates straight away, so do step 2 first.
 
-## Security Vulnerabilities
+## Running locally
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+composer dev
+```
+
+This starts four processes together:
+
+| Name | Command | Purpose |
+| --- | --- | --- |
+| `server` | `php artisan serve` | App at <http://localhost:8000> |
+| `queue` | `php artisan queue:listen --tries=1 --timeout=0` | Processes queued jobs |
+| `logs` | `php artisan pail --timeout=0` | Live log tail |
+| `vite` | `npm run dev` | Asset dev server with hot reload |
+
+The frontend runs separately: `cd ../frontend && npm start` serves it at <http://localhost:4200>.
+
+## Configuration
+
+Notable defaults in `.env.example`:
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| `DB_CONNECTION` | `pgsql` | Database `MarketingAutomationMaster`, user `marketing_app`, port `5432` |
+| `QUEUE_CONNECTION` | `database` | Uses the `jobs` table. Redis and Horizon are planned. |
+| `CACHE_STORE`, `SESSION_DRIVER` | `database` | |
+| `MAIL_MAILER` | `log` | Mail is written to `storage/logs/laravel.log` instead of being sent |
+| `APP_URL` | `http://localhost` | Set it to `http://localhost:8000` when using `php artisan serve` |
+
+## Testing and code style
+
+```bash
+composer test                                   # clears the config cache, then runs the full suite
+php artisan test --compact                      # full suite
+php artisan test --compact --filter=SomeTest    # a single test or class
+vendor/bin/pint --dirty                         # format changed PHP files
+```
+
+Tests are PHPUnit 12 classes in `tests/Unit` and `tests/Feature`. `phpunit.xml` runs them against in-memory SQLite, with a synchronous queue and in-memory mail, cache and session. Planned features use PostgreSQL-specific storage (JSONB columns, GIN indexes), and tests that cover them will need a PostgreSQL test database.
+
+## AI-assisted development
+
+The backend is set up for [Laravel Boost](https://laravel.com/docs/ai):
+
+- `CLAUDE.md` holds the coding guidelines agents follow in this folder.
+- `.mcp.json` registers the Boost MCP server (`php artisan boost:mcp`). It gives agents access to the database schema, read-only queries, logs and version-specific docs.
+- `.claude/skills/` holds the `laravel-best-practices` and `deploying-laravel-cloud` skills.
+- `laravel/pao` switches PHPUnit to compact JSON output when an agent runs the tests.
+
+`composer update` runs `php artisan boost:update` afterwards, which refreshes the guidelines and skills.
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+MIT
