@@ -2,7 +2,7 @@
 
 The Laravel 13 API behind MarketingAutomationEngine. It ingests behavioural events, matches them against automations (`trigger → conditions → actions`), and runs each step on a queue.
 
-This file covers working on the backend. The [root README](../README.md) has the product overview, domain model, execution flow and design rationale. The Angular client is in [`../frontend`](../frontend).
+This file covers working on the backend. The [root README](../README.md) has the project overview, and the Angular client is in [`../frontend`](../frontend).
 
 ## Current status
 
@@ -13,7 +13,7 @@ The backend is a freshly scaffolded Laravel 13 application. What exists today:
 - The health check at `GET /up`
 - JSON error rendering for any `api/*` request, configured in `bootstrap/app.php`
 
-The rest of the engine described in the root README has not been built yet. That includes event ingestion, automations, runs, Sanctum, Horizon and the `app/Domain` layer.
+The engine itself has not been built yet. That includes event ingestion, automations, runs, Sanctum, Horizon and the `app/Domain` layer.
 
 ## Requirements
 
